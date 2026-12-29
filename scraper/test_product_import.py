@@ -472,3 +472,58 @@ def test_uncertain_post_error_keeps_pending_and_never_reposts(tmp_path, status):
     with pytest.raises(PrestaShopAPIError, match="Niepewny wynik"):
         restarted.sync("products", "123", desired, desired)
     assert api.post.call_count == 1
+
+
+@pytest.mark.parametrize("flag,protected_error", [("1", False), (None, True)])
+def test_resume_after_sales_keeps_sold_out_default_variant(flag, protected_error):
+    """Sprzedany domyślny wariant nie blokuje --resume; brak flagi nadal blokuje."""
+    from import_state import completed_records_guard
+    from product_import.sync import seed_stock
+
+    def row(vid, quantity):
+        return {
+            "id": vid + 100,
+            "id_product_attribute": vid,
+            "id_shop": 1,
+            "id_shop_group": 0,
+            "depends_on_stock": "0",
+            "quantity": quantity,
+        }
+
+    store = Mock()
+    store.context = {"shop_id": 1}
+    store.journal.data = {"records": {"stock-seed:5": {"state": "done"}}}
+    store.read.return_value = {
+        "id_default_combination": "11",
+        "cache_default_attribute": "11",
+    }
+    store.many.side_effect = lambda resource, params: (
+        [row(0, 3), row(11, 0), row(12, 3)]
+        if resource == "stock_availables"
+        else [{"id": 11, "default_on": flag}, {"id": 12, "default_on": None}]
+    )
+    source = {
+        "product_id": "5",
+        "price_plan": {"variants": [{"source_id": "1"}, {"source_id": "2"}]},
+    }
+
+    def resume():
+        product = {"id": 1, "active": "1"}
+        return seed_stock(
+            store, source, product, True, {"1": 11, "2": 12}, 5, False
+        )
+
+    with completed_records_guard(False):  # --sync nie rusza niezmienionych produktów.
+        if not protected_error:
+            assert resume()["default_updated"] is False
+    with completed_records_guard(True):
+        if protected_error:
+            with pytest.raises(ValueError, match="--sync"):
+                resume()
+        else:
+            assert resume() == {
+                "seeded": False,
+                "quantity": 3,
+                "default_updated": False,
+            }
+    store.client.put.assert_not_called()
