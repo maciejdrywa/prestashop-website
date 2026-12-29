@@ -6,8 +6,26 @@ import subprocess
 import tarfile
 from pathlib import Path
 
+import pytest
+
 REPO_DIR = Path(__file__).resolve().parents[2]
 BACKUP_SCRIPT = REPO_DIR / "deploy" / "backup.sh"
+COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "deploy/compose.yaml"]
+
+
+@pytest.fixture
+def running_shop():
+    """Pomija testy wykonujące kopię, gdy nie działają kontenery db i shop."""
+    try:
+        result = subprocess.run(
+            [*COMPOSE, "ps", "--status", "running", "--services"],
+            cwd=REPO_DIR, capture_output=True, text=True, timeout=60,
+        )
+        services = result.stdout.split()
+    except OSError:
+        services = []
+    if not {"db", "shop"} <= set(services):
+        pytest.skip("Requires the running shop (db and shop containers)")
 
 
 def test_backup_script_exists_and_executable():
@@ -60,7 +78,7 @@ def test_backup_script_rejects_missing_output_dir_arg():
     )
 
 
-def test_backup_execution_and_archive_structure(tmp_path: Path):
+def test_backup_execution_and_archive_structure(running_shop, tmp_path: Path):
     """Tworzy kopię do katalogu tymczasowego i weryfikuje pełną strukturę archiwum oraz uprawnienia."""
     output_dir = tmp_path / "custom_backups"
 
@@ -155,7 +173,7 @@ def test_backup_execution_and_archive_structure(tmp_path: Path):
     assert "config/env.backup" not in manifest["files"]
 
 
-def test_backup_with_maintenance_mode(tmp_path: Path):
+def test_backup_with_maintenance_mode(running_shop, tmp_path: Path):
     """Sprawdza działanie flagi --maintenance i przywrócenie dostępności sklepu."""
     output_dir = tmp_path / "maintenance_backups"
 

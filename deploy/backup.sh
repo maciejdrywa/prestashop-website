@@ -18,6 +18,8 @@ umask 077
 
 # Wyłączenie automatycznej konwersji ścieżek POSIX->Windows w Git Bash (MSYS2)
 export MSYS_NO_PATHCONV=1
+# macOS bsdtar: bez plików AppleDouble (._*), których nie obejmuje manifest
+export COPYFILE_DISABLE=1
 
 # Kolorowanie wyjścia dla terminala interaktywnego
 if [[ -t 1 ]]; then
