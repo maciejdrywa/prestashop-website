@@ -208,3 +208,44 @@ def test_browser_post_redirect_aborts():
     assert route.fetch.call_count == 1
     route.fulfill.assert_not_called()
     route.abort.assert_called_once_with("blockedbyclient")
+
+
+def test_rate_limiter_allows_at_most_two_per_second():
+    now, sent = [0.0], []
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    limiter = robots_policy.RateLimiter(clock=lambda: now[0], sleep=sleep)
+    for _ in range(10):
+        limiter.wait()
+        sent.append(now[0])
+    assert max(sum(1 for other in sent if 0 <= other - start <= 1) for start in sent) <= 2
+
+
+def test_every_source_request_waits_for_limiter(monkeypatch):
+    wait = Mock()
+    monkeypatch.setattr(robots_policy.limiter, "wait", wait)
+    route = browser_route()
+    route.fetch.side_effect = [Mock(status=302, headers={"location": "/public"}), Mock(status=200)]
+    RobotsPolicy().route(route)
+    session = Mock()
+    session.get.return_value = nullcontext(http_response())
+    with source_get(session, SOURCE + "/product"):
+        pass
+    assert wait.call_count == 3
+
+
+@pytest.mark.parametrize("kind,path,fetched", [
+    ("document", "/1-large_default/a.jpg", True), ("xhr", "/5-product.html", True),
+    ("image", "/1/2.jpg", False), ("stylesheet", "/modules/demo/style.css", False),
+    ("font", "/themes/a.woff2", False), ("script", "/themes/core.js", False),
+    ("script", "/cdn-cgi/challenge-platform/x.js", True),
+])
+def test_browser_skips_unneeded_resources(monkeypatch, kind, path, fetched):
+    monkeypatch.setattr(robots_policy.limiter, "wait", Mock())
+    route = Mock(request=SimpleNamespace(url=SOURCE + path, method="GET", resource_type=kind))
+    route.fetch.return_value = Mock(status=200)
+    RobotsPolicy().route(route)
+    assert route.fetch.called is fetched
+    assert route.abort.called is not fetched

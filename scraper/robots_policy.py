@@ -2,6 +2,8 @@
 
 import logging
 import re
+import threading
+import time
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -14,6 +16,30 @@ USER_AGENT = "TwojeDrzwiScraper/1.0 (+https://github.com/maciejdrywa/prestashop-
 ROBOTS_FILE = Path(__file__).resolve().parent / "html_files_and_robots" / "robots.txt"
 REDIRECTS = {301, 302, 303, 307, 308}
 MAX_REQUESTS = 6
+# Odstęp 0,6 s daje najwyżej 2 żądania w dowolnym oknie jednej sekundy.
+MIN_INTERVAL = 0.6
+# Parser czyta HTML źródła, więc pozostałe zasoby strony nie są pobierane.
+FETCHED_TYPES = {"document", "xhr", "fetch"}
+
+
+class RateLimiter:
+    """Wspólny odstęp między żądaniami do źródła, także z wielu wątków."""
+
+    def __init__(self, interval=MIN_INTERVAL, clock=time.monotonic, sleep=time.sleep):
+        self.interval, self.clock, self.sleep = interval, clock, sleep
+        self.lock = threading.Lock()
+        self.last = None
+
+    def wait(self):
+        with self.lock:
+            if self.last is not None:
+                delay = self.last + self.interval - self.clock()
+                if delay > 0:
+                    self.sleep(delay)
+            self.last = self.clock()
+
+
+limiter = RateLimiter()
 
 
 class RobotsDenied(ValueError):
@@ -48,11 +74,17 @@ class RobotsPolicy:
     def route(self, route):
         """Sprawdza każdy krok przekierowania; route.continue_ omijałby tę kontrolę."""
         url = route.request.url
+        kind = getattr(route.request, "resource_type", "document")
+        # Skrypty /cdn-cgi/ obsługują wyzwanie Cloudflare w sesji przeglądarki.
+        if kind not in FETCHED_TYPES and not urlsplit(url).path.startswith("/cdn-cgi/"):
+            route.abort("blockedbyclient")
+            return
         for _ in range(MAX_REQUESTS):
             if not self.allowed(url):
                 logging.warning("robots.txt: zablokowany zasób: %s", url)
                 route.abort("blockedbyclient")
                 return
+            limiter.wait()
             try:
                 response = route.fetch(url=url, max_redirects=0)
             except PlaywrightError:
@@ -86,6 +118,7 @@ def source_get(session, url, **kwargs):
     kwargs.pop("allow_redirects", None)
     for _ in range(MAX_REQUESTS):
         policy.require_allowed(url)
+        limiter.wait()
         with session.get(url, headers=headers, allow_redirects=False, **kwargs) as response:
             if response.status_code not in REDIRECTS:
                 yield response
