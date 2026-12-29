@@ -26,6 +26,10 @@ Popraw przyczynę wskazaną w komunikacie i ponów bootstrap. Dziennik zachowuje
 
 Przy zmianie źródeł wykonaj kopię danych i zastosuj świadomy import zgodnie z [opisem inicjalizacji](INITIALIZATION.md). Konflikt tożsamości lub brak zapisanego rekordu wymaga wyjaśnienia przed dalszym importem.
 
+## „Instalacja używa backendu api”
+
+Ten błąd oznacza uruchomienie historycznego toru PHP (`run ... bootstrap` lub `init-shop.php`) na sklepie zaimportowanym przez API. Katalog nie został zmieniony. Użyj `python scraper/import_catalog.py --bootstrap --resume`.
+
 ## Konflikt tożsamości instalacji
 
 „Stan katalogu dotyczy innej instalacji pod tym adresem” oznacza różnicę między `catalog-state.json` i tożsamością aktualnego sklepu. Najpierw sprawdź `.env`, nazwę projektu Compose oraz podłączone wolumeny. Jeżeli to ten sam sklep, użyj jego dotychczasowego `--state-dir`. Jeżeli świadomie utworzono nowy sklep, wybierz dla niego nowy katalog stanu i zachowuj go przy kolejnych uruchomieniach. Nie zmieniaj ręcznie `identity` ani nie przenoś starych mapowań do nowej bazy.

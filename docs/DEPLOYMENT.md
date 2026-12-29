@@ -50,7 +50,7 @@ Certyfikat jest samopodpisany, ważny rok i zawiera `localhost` oraz `127.0.0.1`
 
 Na Windows zaimportuj `localhost.crt` do zaufanych głównych urzędów certyfikacji bieżącego użytkownika. Na macOS służy do tego Pęk kluczy lub `bash deploy/start-macos.sh --trust`. Na Linux dodaj certyfikat zgodnie z mechanizmem dystrybucji i przeglądarki. Zaufanie systemowe wymaga operacji na komputerze użytkownika.
 
-`deploy/generate-cert.ps1` i `deploy/generate-cert.sh` wywołują tę samą implementację kontenerową. `start-macos.sh` wywołuje pełny bootstrap i zachowuje opcję `--trust`.
+`deploy/generate-cert.ps1` i `deploy/generate-cert.sh` wywołują tę samą implementację kontenerową; w tym trybie wymaga ona lokalnych zdjęć w `scraper-results/images/`. `start-macos.sh` wywołuje komendę importu przez API (`--bootstrap --resume`) z `.venv` lub `python3`, czyta `TLS_CERT_DIR` z `.env` i zachowuje opcję `--trust`.
 
 ## Uruchamianie ręczne — backend PHP
 
@@ -75,9 +75,9 @@ Nazwy wolumenów domyślnie wynikają z projektu Compose. Dla istniejącego skle
 
 ## Platformy i zatrzymanie
 
-Obrazy PrestaShop i MariaDB korzystają z `linux/amd64`. Na Apple Silicon wymagają emulacji w Docker Desktop. Historyczny bootstrap PHP testowano na Windows z kontenerami Linux. Tor API D2.5 i benchmark sprawdzono na macOS z Apple M4 Pro. 21 listopada 2026 r. raport czystej inicjalizacji na Windows 11 z Pythonem 3.14 potwierdził 574 aktywne produkty, 1269 kombinacji, 1389 obrazów i HTTP 200; całość trwała około 642 s. Jest to wynik konkretnego przebiegu, nie gwarancja czasu na innym komputerze. Nie zastępuje kontroli E2E, backupu i każdej późniejszej zmiany modułów. Pełny start na natywnym Linuksie pozostaje osobno do potwierdzenia.
+Obrazy PrestaShop i MariaDB korzystają z `linux/amd64`. Na Apple Silicon wymagają emulacji w Docker Desktop. Nginx i Mailpit to obrazy wieloarchitekturowe bez wymuszonej platformy, więc działają w architekturze komputera (na klastrze amd64 jako `linux/amd64`). Historyczny bootstrap PHP testowano na Windows z kontenerami Linux. Tor API D2.5 i benchmark sprawdzono na macOS z Apple M4 Pro. 21 listopada 2026 r. raport czystej inicjalizacji na Windows 11 z Pythonem 3.14 potwierdził 574 aktywne produkty, 1269 kombinacji, 1389 obrazów i HTTP 200; całość trwała około 642 s. Jest to wynik konkretnego przebiegu, nie gwarancja czasu na innym komputerze. Nie zastępuje kontroli E2E, backupu i każdej późniejszej zmiany modułów. Pełny start na natywnym Linuksie pozostaje osobno do potwierdzenia.
 
-`docker compose --env-file .env -f deploy/compose.yaml stop` zatrzymuje usługi z zachowaniem danych. `down` usuwa kontenery i sieć. Opcja `down -v` usuwa bazę, pliki sklepu i dziennik, dlatego służy wyłącznie do świadomego odtworzenia środowiska po wykonaniu kopii.
+`docker compose --env-file .env -f deploy/compose.yaml stop` zatrzymuje usługi z zachowaniem danych, a `docker compose --env-file .env -f deploy/compose.yaml up -d` uruchamia je ponownie (po wcześniejszym imporcie, gdy istnieje `scraper-results/images/`). `down` usuwa kontenery i sieć. Opcja `down -v` usuwa bazę, pliki sklepu i dziennik, dlatego służy wyłącznie do świadomego odtworzenia środowiska po wykonaniu kopii.
 
 ## Kopia zapasowa
 
