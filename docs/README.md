@@ -32,7 +32,7 @@ Poniższe materiały opisują konkretne przebiegi lub historię pracy. Ich obecn
 | [Weryfikacja odtwarzania](RESTORE_VERIFICATION.md) | Wynik zapisanego przebiegu odtwarzania |
 | [Audyt](AUDIT.md) | Punkt wyjścia, zmiany i ograniczenia weryfikacji |
 | [Materiały audytowe](audits/README.md) | Szczegółowe analizy i raporty |
-| [Referencje wyglądu](design-reference/) | Materiały do odwzorowania sklepu źródłowego |
+| Referencje wyglądu (`docs/design-reference/`) | Lokalne materiały do odwzorowania sklepu źródłowego; katalog jest poza Gitem i nie ma go w klonie |
 | [Dziennik AI](AI_LOG.md) | Historia użycia AI i sposób weryfikacji wyników |
 
 Szczegółowe instrukcje są utrzymywane w `docs/`. README w katalogach komponentów pełnią rolę krótkich odsyłaczy.
