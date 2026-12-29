@@ -215,6 +215,11 @@
 }
 #left-column .block-categories .pd-category-toggle .material-icons { font-size: 1rem; }
 
+@media (max-width: 767px) {
+    /* Classic wysuwa panel filtrów o 15 px poza kolumnę, która tu nie ma odstępu. */
+    #category #left-column #search_filters_wrapper { margin-inline: 0; }
+}
+
 @media (min-width: 768px) {
     #left-column:has(#search_filters_wrapper) { display: flex; flex-direction: column; }
     #left-column #search_filters_wrapper { order: -1; }
