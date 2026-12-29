@@ -121,9 +121,13 @@ def test_actual_catalog_twice(client, tmp_path):
     after = fetch_existing_categories(client)
     assert first.errors == second.errors == 0
     assert second.created == second.updated == 0 and second.skipped == 80
+    assert len(second.omitted_empty) == 2
     assert len(before) == len(after) and mapping == again
     ids = {cat["id"]: cat for cat in after}
     for item in source:
+        if " > ".join(item["category_path"]) in second.omitted_empty:
+            assert item["source_url"] not in mapping
+            continue
         parent = mapping[item["parent_source_url"]] if item["parent_source_url"] else 2
         assert ids[mapping[item["source_url"]]]["id_parent"] == parent
 

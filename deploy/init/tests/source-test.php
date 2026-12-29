@@ -84,6 +84,13 @@ try {
     rejects(fn () => ShopInit\pricePlan($bad));
     check(ShopInit\rounded('-1.005', 2) === '-1.01', 'Negative rounding failed');
     $categories = ShopInit\categoryPlan($products, true);
+    $tree = json_decode((string) file_get_contents(dirname(ShopInit\SOURCE_FILE) . '/categories.json'), true, 512, JSON_THROW_ON_ERROR);
+    $filled = [];
+    foreach ($tree as $entry) {
+        if ($entry['product_ids'] === []) continue;
+        for ($path = $entry['category_path']; $path !== []; array_pop($path)) $filled[json_encode($path, JSON_UNESCAPED_UNICODE)] = true;
+    }
+    check(count($categories) === count($filled) && array_diff_key($categories, $filled) === [], 'Empty source category entered the plan');
     $seen = [];
     foreach ($categories as $key => $entry) {
         check($entry['parent'] === null || isset($seen[$entry['parent']]), 'Child before parent');

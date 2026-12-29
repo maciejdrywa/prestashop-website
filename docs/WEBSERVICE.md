@@ -37,7 +37,7 @@ python scraper/test_api_client.py
 python scraper/import_categories.py
 ```
 
-Pierwsza komenda kontroluje połączenie, macierz uprawnień i odmowę odczytu zasobów chronionych **bez zapisu danych**. Druga synchronizuje `scraper-results/categories.json`. Obsługuje `--categories-file`, `--mapping-file` i `--skip-existing`.
+Pierwsza komenda kontroluje połączenie, macierz uprawnień i odmowę odczytu zasobów chronionych **bez zapisu danych**. Druga synchronizuje `scraper-results/categories.json`. Obsługuje `--categories-file`, `--mapping-file` i `--skip-existing`. Puste kategorie są pomijane zgodnie z [opisem importu katalogu](CATALOG_IMPORT.md#puste-kategorie).
 
 Mapa domyślna ma nazwę `category_mapping_<host>.json`. Obok niej powstaje `category_mapping_<host>.state.json`. Zachowuj oba pliki; są lokalne i wykluczone z Git. Dziennik umożliwia odzyskanie powiązania po utracie odpowiedzi lub przerwaniu przed zapisem mapy. Konflikt instalacji, uszkodzony stan i niejednoznaczny POST wymagają kontroli operatora, a nie usunięcia dziennika i ślepego ponowienia.
 

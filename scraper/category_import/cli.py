@@ -31,6 +31,8 @@ def print_summary(stats: ImportStats, mapping_path: Path) -> None:
     print(f"  Zaktualizowane kategorie:       {stats.updated}")
     print(f"  Pominięte kategorie:            {stats.skipped}")
     print(f"  Błędy:                          {stats.errors}")
+    if stats.omitted_empty:
+        print(f"  Puste, nieimportowane:           {'; '.join(stats.omitted_empty)}")
     print(f"  Plik mapowania zapisano w:      {mapping_path}")
     print("=" * 60)
     if stats.error_details:

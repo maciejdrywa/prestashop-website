@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlsplit
 
 from .models import CategoryItem
@@ -194,3 +194,18 @@ def load_and_validate_categories(
     items.sort(key=lambda c: (len(c.category_path), c.name))
     logger.info("Wczytano i zwalidowano %d poprawnych kategorii z pliku: %s", len(items), categories_path)
     return items
+
+
+def split_empty_categories(
+    items: List[CategoryItem],
+) -> Tuple[List[CategoryItem], List[CategoryItem]]:
+    """
+    Dzieli kategorie na importowane i puste. Pusta ma jawnie `product_ids: []`
+    i żadnego potomka z produktami; brak pola nie oznacza pustej kategorii.
+    """
+    filled = set()
+    for item in items:
+        if item.raw_data.get("product_ids") != []:
+            filled.update(item.path_key[:length] for length in range(1, item.depth + 1))
+    kept = [item for item in items if item.path_key in filled]
+    return kept, [item for item in items if item.path_key not in filled]

@@ -58,7 +58,10 @@ def test_dry_run_bootstrap_never_starts_compose_or_writes(
         == 0
     )
     assert not (tmp_path / "state").exists() and not (tmp_path / "cache").exists()
-    assert secret not in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert secret not in printed
+    planned = json.loads(printed)["planned"]
+    assert planned["categories"] == 78 and planned["empty_categories_skipped"] == 2
 
 
 def test_resume_rejects_changes_and_sync_requires_finished_previous_run(tmp_path):
@@ -591,3 +594,14 @@ def test_failed_import_keeps_summary_in_real_runner_report(
             "updated": 0,
             "rejected": 1,
         }
+
+
+def test_invalid_input_reports_rejected_count(tmp_path):
+    products = tmp_path / "products.json"
+    rows = json.loads(
+        (ROOT / "scraper-results/products.json").read_text(encoding="utf-8")
+    )
+    rows[0]["name"] = ""
+    products.write_text(json.dumps(rows), encoding="utf-8")
+    with pytest.raises(ValueError, match="odrzucone rekordy: 1;"):
+        validate_inputs(products, ROOT / "scraper-results/categories.json")

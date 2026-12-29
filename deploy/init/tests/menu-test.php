@@ -53,6 +53,13 @@ try {
     $children = array_values(array_filter($plan['categories'], fn ($entry) => count($entry['path']) === 2));
     menuAssert(array_column($children, 'position') === [0,1], 'Source sibling order was lost');
     menuAssert(count(array_filter($plan['categories'], fn ($entry) => $entry['name'] === 'Same leaf')) === 2, 'Repeated leaf names lost parent identity');
+    $sparse = ShopInit\mainMenuPlan([...$fixture,
+        ['category_path'=>[$root, 'Empty leaf'], 'product_ids'=>[]],
+        ['category_path'=>[$root, 'Empty parent'], 'product_ids'=>[]],
+        ['category_path'=>[$root, 'Empty parent', 'Filled child'], 'product_ids'=>['1']]]);
+    $names = array_column($sparse['categories'], 'name');
+    menuAssert(!in_array('Empty leaf', $names, true), 'Empty source category entered the menu plan');
+    menuAssert(in_array('Empty parent', $names, true) && count($sparse['categories']) === 12, 'Parent of a filled category was dropped');
     menuReject([]);
     menuReject(array_slice($fixture,1));
     menuReject([...$fixture,$fixture[0]]);

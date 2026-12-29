@@ -330,6 +330,8 @@ function categoryPlan(array $products, bool $includeEmpty = false): array
             throw new RuntimeException('Invalid category tree.');
         }
         foreach ($categories as $category) {
+            // Pustą kategorię pomijamy; rodzic niepustej wraca jako prefiks ścieżki potomka.
+            if (($category['product_ids'] ?? null) === []) continue;
             $paths[] = $category['category_path'] ?? [];
         }
     }

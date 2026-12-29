@@ -42,3 +42,4 @@ class ImportStats:
     skipped: int = 0
     errors: int = 0
     error_details: List[str] = field(default_factory=list)
+    omitted_empty: List[str] = field(default_factory=list)
