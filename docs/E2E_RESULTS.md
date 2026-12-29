@@ -2,7 +2,36 @@
 
 Wyniki kontroli odbiorowej scenariusza zakupu z `tests/e2e/test_checkout.py`. Opis testu i raportów: [instrukcja testów](TESTING.md).
 
-## Środowisko
+## Weryfikacja etapu 1 (2026-12-29)
+
+Pełny zestaw `tests/e2e/` (11 testów: scenariusz zakupu, 7 testów Omnibusa, 2 testy promocji, filtr dostępności).
+
+| Pole | Wartość |
+|---|---|
+| Adres sklepu | `https://localhost` (lokalny Docker, świeża instalacja) |
+| Komputer | MacBook Pro, Apple M4 Pro, 24 GB, macOS 27.2.1; Docker 29.9.2 arm64, obrazy `linux/amd64` w emulacji |
+| Gałąź / commit | `dev`, 7f7216b z niezacommitowanymi poprawkami |
+| Wykonał | Claude (weryfikacja z pomocą AI) |
+
+Komenda, trzy osobne wywołania jedno po drugim, bez resetu bazy:
+
+```sh
+python -m pytest -c pytest-e2e.ini --base-url https://localhost
+```
+
+| Nr | Czas całej komendy [s] | Scenariusz zakupu [s] | Wynik | Referencja zamówienia | Numer faktury |
+|---|---|---|---|---|---|
+| 1 | 28 | 19,4 | 11/11 | SHKFHEIMQ | FVDEMO000007 |
+| 2 | 33 | 22,7 | 11/11 | MCMTYDSFS | FVDEMO000008 |
+| 3 | 32 | 23,3 | 11/11 | LGLYFILBR | FVDEMO000009 |
+
+Filtr „Dostępność: Niedostępne” odpowiedział w 0,9 s z wypełnioną pamięcią filtrów i w 8,8–9,0 s z pustą. Bez `--optimizer-switch=split_materialized=off` przekroczył limit 30 s. Celowo zepsuty (tylko w kopii) status zamówienia dał błąd testu, raporty JUnit i HTML, ślad oraz zrzuty sklepu i panelu.
+
+Po dodaniu testu zamówienia powyżej 50 kg i usuwania danych przykładowych instalatora zestaw ma 12 testów. Na kolejnej świeżej instalacji tego samego dnia trzy przebiegi z rzędu dały 12/12 w 37, 25 i 24 s.
+
+## Kontrola odbiorowa 2026-11-19
+
+### Środowisko
 
 | Pole | Wartość |
 |---|---|
@@ -11,7 +40,7 @@ Wyniki kontroli odbiorowej scenariusza zakupu z `tests/e2e/test_checkout.py`. Op
 | Gałąź / commit | `W4.5`, przed commitem zmian |
 | Wykonał | Wiktor Adamczyk |
 
-## Komenda
+### Komenda
 
 ```sh
 BASE_URL=https://adres python -m pytest -c pytest-e2e.ini --count=3
@@ -23,7 +52,7 @@ $env:BASE_URL="https://adres"; python -m pytest -c pytest-e2e.ini --count=3
 
 Przebiegi wykonuje się kolejno, bez resetu bazy. Na klastrze trzeba też ustawić `ADMIN_EMAIL` i `ADMIN_PASSWORD`.
 
-## Przebiegi
+### Przebiegi
 
 | Nr | Czas [s] | Wynik | Referencja zamówienia | Numer faktury |
 |---|---|---|---|---|

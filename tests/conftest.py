@@ -134,12 +134,18 @@ def browser_context_args(browser_context_args, base_url):
 
 
 @pytest.fixture
-def admin_page(browser, browser_context_args):
+def admin_page(browser, browser_context_args, output_path, request):
     """Osobna sesja administratora, która nie miesza ciasteczek panelu z sesją klienta.
 
     Kontekst powstaje poza nagrywaniem pytest-playwright, bo ślad przy błędzie
-    zawierałby hasło administratora wpisane w formularz logowania.
+    zawierałby hasło administratora wpisane w formularz logowania. Dlatego zrzut
+    panelu przy błędzie zapisuje ta funkcja; pole hasła jest na nim zamaskowane.
     """
     context = browser.new_context(**browser_context_args)
-    yield context.new_page()
+    page = context.new_page()
+    yield page
+    report = getattr(request.node, "rep_call", None)
+    if report is not None and report.failed and page.url != "about:blank":
+        Path(output_path).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=Path(output_path) / "admin-failed.png", full_page=True)
     context.close()

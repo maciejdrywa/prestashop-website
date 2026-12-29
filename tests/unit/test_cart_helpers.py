@@ -1,7 +1,14 @@
 """Kontrola odczytu karty produktu i synchronizacji z koszykiem bez uruchamiania sklepu."""
 
 import pytest
-from helpers.cart import Product, add_product_to_cart, get_category_url, open_product, wait_for_shop_scripts
+from helpers.cart import (
+    Product,
+    add_product_to_cart,
+    assert_results_match_query,
+    get_category_url,
+    open_product,
+    wait_for_shop_scripts,
+)
 from playwright.sync_api import Locator, Page, Route, expect
 
 SHOP = "https://shop.test"
@@ -141,3 +148,15 @@ def test_get_category_url_opens_home_page(shop):
     # Adres względny "/" rozwiązuje base_url kontekstu, więc stronę główną podstawiamy pod nim.
     page.context.route("**/", lambda route: route.fulfill(status=200, content_type="text/html", body=pages[f"{SHOP}/"]))
     assert get_category_url(page, "Akcesoria meblowe").endswith("/6-akcesoria")
+
+
+@pytest.mark.parametrize("query", ["klamka", "GAŁKA", "galka"])
+def test_search_results_match_query(query: str):
+    """Frazę w nazwie rozpoznaje bez względu na wielkość liter i polskie znaki."""
+    assert_results_match_query(["Zawias", "Klamka NINA", "Gałka drzwiowa"], query)
+
+
+def test_reject_search_results_without_query():
+    """Odrzuca listę, w której żadna nazwa nie zawiera szukanej frazy."""
+    with pytest.raises(AssertionError, match="No result name contains 'klamka'"):
+        assert_results_match_query(["Zawias", "Gałka drzwiowa"], "klamka")
