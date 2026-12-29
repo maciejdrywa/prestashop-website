@@ -23,6 +23,17 @@ function claimCatalogBackend(string $backend, bool $switch = false): void
     }
 }
 
+/** Samodzielne importery PHP nie zapisują katalogu przejętego przez API. Sam odczyt, bez zakładania znacznika. */
+function assertNativeCatalogImportAllowed(): void
+{
+    $path = _PS_ROOT_DIR_ . '/var/import/catalog-backend.json';
+    if (!is_file($path)) return;
+    $state = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    if (($state['backend'] ?? null) !== 'php') {
+        throw new RuntimeException('Katalog tej instalacji zapisuje Webservice API; natywny import PHP jest zablokowany (var/import/catalog-backend.json).');
+    }
+}
+
 /** Konfiguratory przed API i po odebraniu/aktywacji katalogu. Żadnych importerów PHP. */
 function apiInitializationStages(string $phase): array
 {
@@ -32,6 +43,12 @@ function apiInitializationStages(string $phase): array
     return array_values(array_filter(initializationStages(), fn (array $stage): bool =>
         str_starts_with($stage['script'], 'configure-')
         && (in_array($stage['script'], $after, true) === ($phase === 'finalize'))));
+}
+
+/** Eksport konfiguracji po zmianie pliku w repozytorium stosuje się ponownie; brak innych powiązań zatrzymuje wznowienie. */
+function apiStageReapplies(string $script): bool
+{
+    return $script === 'configure-from-export.php';
 }
 
 function runApiInitialization(\Context $context, string $phase, bool $sync): void
@@ -68,7 +85,7 @@ function runApiInitialization(\Context $context, string $phase, bool $sync): voi
         $present = configurationPresent($script, $context);
         if ($script === 'configure-storefront.php' && demoProductPlan($context) !== []) $present = false;
         $force = $script === 'configure-theme.php' || ($phase === 'finalize' && $sync);
-        if (!$present && isset($state['stages'][$script]) && !$force) {
+        if (!$present && isset($state['stages'][$script]) && !$force && !apiStageReapplies($script)) {
             throw new RuntimeException('Brakuje zapisanych powiązań etapu ' . $script . '. Sprawdź konfigurację ręcznie; nie nadpisano ustawień.');
         }
         if ($present && !$force) {
@@ -87,5 +104,7 @@ function runApiInitialization(\Context $context, string $phase, bool $sync): voi
         $state['stages'][$script] = gmdate(DATE_ATOM);
         saveInitializationState($path, $state);
     }
+    // Ponowienie na istniejącej instalacji pomija gotowy etap storefront, więc pozostałe dane demo sprawdzamy osobno.
+    if ($phase === 'prepare') cleanDemoRecords($context);
     echo '[API ' . $phase . '] OK, źródło ' . count($products) . " produktów; katalog zapisuje wyłącznie Webservice.\n";
 }

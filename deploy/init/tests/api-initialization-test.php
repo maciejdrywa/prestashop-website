@@ -20,6 +20,9 @@ try {
             throw new RuntimeException('Missing export prerequisite in API finalization: ' . $dependency);
         }
     }
+    if (!ShopInit\apiStageReapplies('configure-from-export.php') || ShopInit\apiStageReapplies('configure-menu.php')) {
+        throw new RuntimeException('A changed configuration export must be applied on resume, other stages must not.');
+    }
     foreach ([...$before, ...$after] as $script) {
         if (!str_starts_with($script, 'configure-')) throw new RuntimeException('Native catalog write in API pipeline.');
     }
@@ -29,6 +32,14 @@ try {
     $rejected = false;
     try { ShopInit\claimCatalogBackend('php'); } catch (RuntimeException $error) { $rejected = true; }
     if (!$rejected) throw new RuntimeException('Native backend was allowed on an API installation.');
+    $rejected = false;
+    try { ShopInit\assertNativeCatalogImportAllowed(); } catch (RuntimeException $error) { $rejected = true; }
+    if (!$rejected) throw new RuntimeException('Standalone PHP importers were allowed on an API installation.');
+    foreach (['category', 'products', 'attributes', 'combinations', 'images', 'stock'] as $name) {
+        if (!str_contains((string) file_get_contents(__DIR__ . '/../import-' . $name . '.php'), 'ShopInit\\assertNativeCatalogImportAllowed();')) {
+            throw new RuntimeException('Missing backend guard in import-' . $name . '.php');
+        }
+    }
     echo "OK: API preparation/finalization contain only configurators; PHP backend blocked. Read only.\n";
 } catch (Throwable $error) {
     fwrite(STDERR, 'ERROR: ' . $error->getMessage() . PHP_EOL);

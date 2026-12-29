@@ -14,7 +14,7 @@ Zalecana komenda startowa z [instrukcji wdrożenia](DEPLOYMENT.md) korzysta z `-
 
 | Etap | Operacja |
 |---|---|
-| 1 | Nazwa sklepu i usunięcie demonstracji |
+| 1 | Nazwa sklepu i usunięcie danych przykładowych instalatora |
 | 2 | Synchronizacja i aktywacja motywu potomnego PAN DOMU |
 | 3–6 | Poczta, przewoźnicy, płatności, statusy i faktury |
 | 7 | Kategorie i produkty wraz z opisami, cenami, VAT i wagą |
@@ -48,6 +48,8 @@ docker compose --env-file .env -f deploy/compose.yaml exec -T --user www-data sh
 ```
 
 Importery produktów, atrybutów, kombinacji, zdjęć i stanów przyjmują źródłowe ID albo `--all` oraz `--dry-run`. `import-category.php` przygotowuje drzewo kategorii. `check-products.php --all --with-combinations`, `check-images.php --all` i `check-stock.php --all` porównują sklep z początkowym planem. Po sprzedaży lub edycji mogą zgłosić oczekiwane różnice.
+
+Na instalacji z katalogiem zaimportowanym przez API `init-shop.php --dry-run` i `check-images.php` kończą się błędem o brakującym mapowaniu galerii, ponieważ mapowanie PHP tam nie powstaje. Nie uruchamiaj w odpowiedzi `import-images.php` ani innych importerów PHP. Na takiej instalacji odmawiają zapisu, żeby nie zdublować danych. Stan takiego katalogu kontroluje `python scraper/import_catalog.py --resume`.
 
 `check-environment.php` sprawdza kontekst i bazę. `check-price-settings.php` pokazuje VAT i próbkę przeliczenia. `plan-variants.php` pokazuje źródłowe kombinacje. `audit-sales.php` wypisuje konfigurację sprzedaży z ukryciem szczegółów bankowych. `export-config.php` zapisuje eksport konfiguracji, a `configure-from-export.php [--dry-run]` go odtwarza. Skrypty `configure-*.php` świadomie odtwarzają wskazany obszar ustawień, zwykle obsługując `--dry-run`. Poczta i cookies są wykonywane bez tej opcji.
 

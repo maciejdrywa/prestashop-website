@@ -14,6 +14,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/lib/prestashop.php';
+require_once __DIR__ . '/lib/api-initialization.php';
 try {
     echo "[1/3] Validating source and collecting all attribute groups...\n";
     [$products, $dryRun] = ShopInit\selectProducts($argv);
@@ -28,6 +29,7 @@ try {
     }
     echo "[2/3] Loading PrestaShop...\n";
     $context = ShopInit\boot();
+    ShopInit\assertNativeCatalogImportAllowed();
     echo "[3/3] Finding or creating groups and values...\n";
     ShopInit\transaction(fn () => ShopInit\importAttributes($groups, $context));
     echo "OK: attribute dictionary prepared; no product combinations created.\n";
