@@ -32,6 +32,8 @@ services:
   db:
     image: mariadb:10.11.14
     platform: linux/amd64
+    # Bez tego filtr „Dostępność: Niedostępne” (ps_facetedsearch) liczy się ponad minutę i daje 504.
+    command: ["--optimizer-switch=split_materialized=off"]
     restart: unless-stopped
     depends_on:
       certificates:
