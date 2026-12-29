@@ -28,9 +28,13 @@ Baner strony głównej korzysta z bloku „Kategorie” tworzonego przez ten kon
 
 Natywna aktywacja motywu odtwarza typy miniatur. Konfigurator sprawdza ich identyfikatory i definicje przed pierwszą aktywacją, ponieważ wchodzą do odcisków galerii. Instalacja z innymi typami wymaga uzgodnienia ich przed aktywacją.
 
+## Zamówienie powyżej limitu masy
+
+Szablon `templates/checkout/_partials/steps/shipping.tpl` rozszerza etap dostawy Classic o komunikat, gdy waga koszyka przekracza limit przewoźnika InPost. Podaje wagę i limit oraz informuje, że dostępny jest odbiór osobisty.
+
 ## Karta produktu i stopka
 
-Karta produktu pokazuje tylko zakładkę „Opis”. Dane `product-details` pozostają w niewidocznym elemencie wymaganym przez Classic do aktualizacji wariantów, ceny i dostępności. Nadpisania motywu wyłączają widoczne szczegóły, udostępnianie, komentarze i odnośniki do opinii oraz blok reassurance („Bezpieczeństwo”, „Dostawa”, „Zasady zakupów”).
+Karta produktu zachowuje zakładki Classic „Opis” i „Szczegóły produktu”. Nadpisania motywu wyłączają udostępnianie, komentarze i odnośniki do opinii, a na karcie produktu także blok reassurance („Bezpieczeństwo”, „Dostawa”, „Zasady zakupów”). Blok pozostaje w koszyku i zamówieniu. Instalator zapisuje ścieżki jego ikon jako `//modules/...`, więc `configure-theme-content.php` poprawia je na `/modules/...`.
 
 Stopka ma spójny styl nagłówka „Twoje konto” i nie renderuje formularza subskrypcji. Zmiany dotyczą szablonów i CSS motywu, a nie usuwania danych komentarzy czy odinstalowania modułów. Wdrożenie zmian motywu wykonuj powyższymi komendami. Moduł BLIK/PayPal synchronizuje odrębnie `configure-payments.php`; szczegóły zawiera [konfiguracja](CONFIGURATION.md#płatności).
 
