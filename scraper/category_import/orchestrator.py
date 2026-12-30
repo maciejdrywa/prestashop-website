@@ -24,7 +24,7 @@ from .prestashop_sync import (
     fetch_existing_categories,
 )
 from .utils import slugify
-from .validator import load_and_validate_categories
+from .validator import load_and_validate_categories, split_empty_categories
 
 logger = logging.getLogger("category_import")
 
@@ -95,6 +95,8 @@ def _import_categories(
     items = load_and_validate_categories(
         categories_path, validation_errors=validation_errors
     )
+    items, empty_items = split_empty_categories(items)
+    empty_urls = {item.source_url for item in empty_items}
 
     # 3. Pobranie aktywnych języków oraz istniejących kategorii w celu zachowania pełnej idempotencji
     active_languages = fetch_active_languages(client)
@@ -105,7 +107,13 @@ def _import_categories(
         existing_categories
     )
 
-    stats = ImportStats(total=len(items) + len(validation_errors))
+    stats = ImportStats(
+        total=len(items) + len(empty_items) + len(validation_errors),
+        skipped=len(empty_items),
+        omitted_empty=[item.formatted_path for item in empty_items],
+    )
+    for item in empty_items:
+        logger.info("Pominięto pustą kategorię (brak produktów): %s", item.formatted_path)
     if validation_errors:
         stats.errors += len(validation_errors)
         stats.error_details.extend(validation_errors)
@@ -126,7 +134,7 @@ def _import_categories(
 
     # Dziennik odbudowuje powiązanie po awarii między zapisem API a checkpointem mapy.
     recovery_errors = {}
-    for url, record in journal.data["records"].items():
+    for url, record in list(journal.data["records"].items()):
         desired = record["desired"]
         candidate = existing_by_id.get(record.get("id"))
         if record["state"] == "pending" and record.get("id") is None:
@@ -136,6 +144,10 @@ def _import_categories(
                 if cat["id"] not in record.get("before_ids", [])
                 and all(cat.get(field) == value for field, value in desired.items())
             ]
+            if not matches and url in empty_urls:
+                # Pustej kategorii nie wysyłamy ponownie, więc niepewny POST nie może blokować --sync.
+                journal.discard(url)
+                continue
             if len(matches) != 1:
                 recovery_errors[url] = (
                     "Niepewny wynik POST; wymagane uzgodnienie kategorii z dziennikiem, bez ponownego POST."
@@ -579,6 +591,10 @@ def _import_categories(
                 identity=identity,
             )
 
+    _deactivate_empty(
+        client, journal, empty_items, existing_by_id, active_languages, stats
+    )
+
     # 5. Zapisanie pliku mapowania wraz z metadanymi instancji sklepu
     category_mapping["home"] = PRESTASHOP_HOME_CATEGORY_ID
     category_mapping["Strona główna"] = PRESTASHOP_HOME_CATEGORY_ID
@@ -590,3 +606,75 @@ def _import_categories(
     )
 
     return stats, category_mapping
+
+
+def _deactivate_empty(client, journal, empty_items, existing_by_id, languages, stats):
+    """
+    Wyłącza (bez DELETE) puste kategorie utworzone przez wcześniejszy import.
+    Robi to raz: późniejsze włączenie przez administratora zostaje zachowane.
+    Niepowodzenie jest ostrzeżeniem i nie przerywa importu.
+    """
+    for item in sorted(empty_items, key=lambda c: c.depth, reverse=True):
+        record = journal.data["records"].get(item.source_url)
+        current = existing_by_id.get(record.get("id")) if record else None
+        if current and current["active"] == 0 and record.pop("deactivation", None):
+            record.pop("previous", None)  # Potwierdzone wyłączenie po utracie odpowiedzi.
+            journal.put(item.source_url, record)
+        if (
+            current is None
+            or current["active"] != 1
+            or current["name"] != item.name
+            or (
+                record["desired"].get("active") != 1
+                and record.get("deactivation") != "pending"
+            )
+            or any(
+                c["id_parent"] == current["id"] and c["active"] == 1
+                for c in existing_by_id.values()
+            )
+        ):
+            continue
+        cid = current["id"]
+        try:
+            full = fetch_category_for_update(client, cid)
+            if (full.get("associations") or {}).get("products"):
+                logger.warning(
+                    "Kategoria ID %d '%s' ma produkty w sklepie; pozostaje aktywna.",
+                    cid,
+                    item.name,
+                )
+                continue
+            payload = build_category_payload(
+                item,
+                current["id_parent"],
+                category_id=cid,
+                active_languages=languages,
+                existing_data=full,
+            )
+            payload["active"] = 0
+            done = {
+                "state": "done",
+                "id": cid,
+                "path": item.category_path,
+                "desired": {
+                    "name": item.name,
+                    "id_parent": current["id_parent"],
+                    "link_rewrite": slugify(item.name),
+                    "active": 0,
+                },
+            }
+            journal.put(
+                item.source_url,
+                {**done, "previous": current, "deactivation": "pending"},
+            )
+            client.put("categories", cid, payload)
+        except PrestaShopAPIError as exc:
+            logger.warning(
+                "Nie wyłączono pustej kategorii ID %d '%s': %s", cid, item.name, exc
+            )
+            continue
+        journal.put(item.source_url, done)
+        existing_by_id[cid] = {**current, "active": 0}
+        stats.updated += 1
+        stats.skipped -= 1
+        logger.info("Wyłączono pustą kategorię ID %d: %s", cid, item.name)

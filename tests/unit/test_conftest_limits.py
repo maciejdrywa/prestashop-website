@@ -152,3 +152,28 @@ def test_invalid_env_stops_session(tmp_path, name, value, message):
     result = _run_inner_pytest(tmp_path, {name: value})
     assert result.returncode == pytest.ExitCode.USAGE_ERROR, result.stdout + result.stderr
     assert message in result.stderr
+
+
+def test_admin_screenshot_saved_only_on_failure(tmp_path):
+    """Błąd scenariusza zapisuje zrzut sesji panelu, której pytest-playwright nie nagrywa."""
+    (tmp_path / "conftest.py").write_text(CONFTEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "test_admin.py").write_text(textwrap.dedent(
+        """
+        def test_admin_passes(admin_page):
+            admin_page.goto("data:text/html,<p>panel</p>")
+
+        def test_admin_fails(admin_page):
+            admin_page.goto("data:text/html,<p>panel</p>")
+            assert False, "broken on purpose"
+        """
+    ), encoding="utf-8")
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", f"--output={tmp_path / 'out'}"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=120,
+    )
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    screenshots = list((tmp_path / "out").rglob("admin-failed.png"))
+    assert len(screenshots) == 1, result.stdout
+    assert "fails" in screenshots[0].parent.name

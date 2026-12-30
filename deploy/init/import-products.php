@@ -15,10 +15,12 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/lib/products.php';
+require_once __DIR__ . '/lib/api-initialization.php';
 try {
     echo "[1/4] Reading and validating source products...\n";
     [$products, $dryRun, $all] = ShopInit\selectProducts($argv);
     $context = ShopInit\boot();
+    if (!$dryRun) ShopInit\assertNativeCatalogImportAllowed();
     $plans = ShopInit\productPlans($products, $context);
     $categoryPlan = ShopInit\categoryPlan($products, $all);
     echo '[2/4] Ready: ' . count($plans) . ' products, ' . count($categoryPlan) . " category nodes.\n";

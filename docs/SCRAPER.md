@@ -17,7 +17,7 @@ Na macOS/Linux aktywuj środowisko przez `source .venv/bin/activate`, a następn
 
 ## Tempo i sesja pobierania
 
-`StoreCrawler.fetch_page` odczekuje sekundę przed nawigacją, a narzędzie zdjęć stosuje sekundową przerwę. Te opóźnienia nie są globalnym limitem wszystkich żądań przeglądarki, np. zasobów strony i zapytań wariantów.
+Wspólny limiter w `scraper/robots_policy.py` zachowuje co najmniej 0,6 s odstępu między żądaniami do źródła w jednym procesie, czyli najwyżej 2 na sekundę. Obejmuje nawigacje i przekierowania przeglądarki, zapytania wariantów oraz pobieranie przez `requests`. Przeglądarka nie pobiera obrazów, stylów, fontów ani skryptów stron (wyjątkiem są skrypty `/cdn-cgi/` wyzwania Cloudflare), bo parser czyta HTML źródła. Dodatkowo `StoreCrawler.fetch_page` i narzędzie zdjęć zachowują sekundowe przerwy. Nie uruchamiaj kilku narzędzi pobierających jednocześnie, ponieważ limit nie jest dzielony między procesami. Awaryjne pobranie całej galerii ze źródła, bez archiwum wydania, trwa przez to co najmniej 14 minut.
 
 ## Reguły robots.txt
 

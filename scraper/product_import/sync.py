@@ -274,14 +274,22 @@ def seed_stock(store, source, product, owned, combinations, total, reset_stock):
         ] or list(combinations.values())
         default = int(current.get("id_default_combination") or 0)
         chosen = default if default in candidates else candidates[0]
+        cached = int(current.get("cache_default_attribute") or 0)
         # Getter id_default_combination może zwrócić pierwszy wariant nawet bez default_on.
         # Natywny kalkulator ceny bazowej wymaga rzeczywiście zapisanego default_on=1.
         saved = store.many("combinations", {"filter[id_product]": f"[{pid}]"})
         flagged = [int(row["id"]) for row in saved if str(row.get("default_on")) == "1"]
+        # Po sprzedaży domyślny wariant może mieć stan 0. Aktywny (odebrany) produkt
+        # zachowuje spójnie zapisany wybór: bez błędu przy --resume i bez zapisu przy --sync.
         if (
-            flagged != [chosen]
-            or int(current.get("cache_default_attribute") or 0) != chosen
+            not seed
+            and (str(product["active"]) == "1" or completed_records_protected())
+            and flagged == [default]
+            and cached == default
+            and default in combinations.values()
         ):
+            chosen = default
+        if flagged != [chosen] or cached != chosen:
             if not seed and completed_records_protected():
                 raise ValueError(
                     "Zmieniono ukończony wariant domyślny. Sprawdź zmiany i użyj --sync."

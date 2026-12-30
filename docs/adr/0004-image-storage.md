@@ -12,7 +12,7 @@ Pełny katalog zawiera ponad tysiąc obrazów. Przechowywanie wszystkich zdjęć
 
 ## Decyzja
 
-Pełne zdjęcia i ZIP pozostają poza Git. Importer najpierw sprawdza lokalny cache, następnie korzysta z przypiętego wydania `product-images-v1` w GitHub Releases, a brakujące obrazy pobiera ze źródła. Archiwum jest sprawdzane sumą SHA-256 i walidowane przed rozpakowaniem. Pobieranie ze źródła podlega wspólnej kontroli `robots.txt`.
+Pełne zdjęcia i ZIP pozostają poza Git. Importer najpierw sprawdza lokalny cache, następnie korzysta z przypiętego wydania `etap1` (wcześniej `product-images-v1`) w GitHub Releases, a brakujące obrazy pobiera ze źródła. Archiwum jest sprawdzane sumą SHA-256 i walidowane przed rozpakowaniem. Pobieranie ze źródła podlega wspólnej kontroli `robots.txt`.
 
 Obrazy są normalizowane do JPEG zgodnie z wymaganiami projektu: dłuższy bok 800–1600 px i maksymalnie 300000 bajtów. Import przesyła galerie przez Webservice API i zapisuje mapowania pozwalające rozpoznawać wcześniej wysłane pliki.
 

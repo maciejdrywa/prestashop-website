@@ -11,16 +11,16 @@ class ProductFeature(BaseModel):
 
 class Product(BaseModel):
     """Opisuje eksport produktu zgodny z kontraktem importera PrestaShop."""
-    product_id: str
+    product_id: str = Field(min_length=1)
     product_url: str
-    name: str
-    description: str
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
     description_short: str = ""
     breadcrumbs: List[str]
     category_paths: List[List[str]] = Field(default_factory=list)
     category_source_urls: List[str] = Field(default_factory=list)
-    price_brutto: float
-    price_netto: float
+    price_brutto: float = Field(gt=0)
+    price_netto: float = Field(gt=0)
     vat_rate: float
     weight: Optional[float] = None
     images: List[str]

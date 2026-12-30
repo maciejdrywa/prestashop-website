@@ -13,7 +13,7 @@ python scraper/import_catalog.py --bootstrap --resume
 
 Komenda wykonuje walidację danych, przygotowanie cache, build/start usług jedynego `deploy/compose.yaml`, przygotowanie sklepu i API, import kategorii, produktów i magazynu, import zdjęć, niezależny odczyt kontrolny, aktywację nowych produktów i konfigurację końcową. API musi wskazywać instancję tego samego projektu Compose; tożsamości eksportu PHP i endpointu API są porównywane przed zapisem katalogu.
 
-Nowa instalacja usuwa wyłącznie rozpoznane produkty demonstracyjne przez istniejący konfigurator storefront. Chronione są zmodyfikowane lub obce produkty. Aktywowane są wyłącznie produkty utworzone przez importer i jeszcze nieodebrane; po zapisanej aktywacji późniejsza dezaktywacja administratora pozostaje zachowana. Stany po sprzedaży są zachowywane.
+Instalacja usuwa wyłącznie rozpoznane dane przykładowe instalatora: produkty, puste kategorie, 5 zamówień, klienta demo, nieużywane marki, dostawców, atrybuty i cechy, 5 sklepów w Miami, aliasy wyszukiwania oraz osierocone stany magazynowe. Wpis zmieniony ręcznie albo używany przez produkt pozostaje. Dotyczy to także `--resume` na istniejącym sklepie; zamówienia i klienci utworzeni w sklepie pozostają. Chronione są zmodyfikowane lub obce produkty. Aktywowane są wyłącznie produkty utworzone przez importer i jeszcze nieodebrane; po zapisanej aktywacji późniejsza dezaktywacja administratora pozostaje zachowana. Stany po sprzedaży są zachowywane.
 
 Pełna konfiguracja wymaga HTTPS: konfigurator komunikatu bezpieczeństwa połączenia sprawdza włączenie SSL. Dla instancji testowej ustaw zgodne `PS_DOMAIN`, `PRESTASHOP_API_URL`, port HTTPS i `PS_ENABLE_SSL=1`. Lokalny certyfikat można wskazać przez standardowe `REQUESTS_CA_BUNDLE`; przy certyfikacie self-signed dotychczasowa konfiguracja dopuszcza lokalne `PRESTASHOP_API_VERIFY_SSL=false`.
 
@@ -60,6 +60,12 @@ Wewnętrzne fazy PHP `init-shop.php --api-prepare` i `--api-finalize` wykonują 
 
 Blokada orkiestratora obejmuje całą sesję API na tym hoście i dopuszcza wyłącznie jawnie zagnieżdżone etapy tej samej sesji. Blokady PHP chronią fazy konfiguracji. Znacznik backendu chroni przed uruchomieniem drugiego toru katalogowego; nie jest blokadą panelu administratora. Na czas importu wstrzymaj równoległą edycję katalogu.
 
+## Puste kategorie
+
+Kategoria z jawnym `product_ids: []`, która w całym poddrzewie nie ma produktów, nie jest importowana (obecnie „kłódki zastawkowe BABUNI” i „odboje”). Z 80 kategorii w `categories.json` powstaje więc 78; plik źródłowy pozostaje bez zmian. Pominięte ścieżki są wypisywane w logu i w raporcie (`stages.categories.result.omitted_empty`), a liczone są w `skipped`.
+
+Instalacja z wcześniejszym importem zachowuje te dwie kategorie, bo klucz API nie ma DELETE. Pierwszy `--resume` po aktualizacji wyłącza je (`active=0`) i liczy jako `updated`, o ile utworzył je importer i nie mają produktów ani aktywnych podkategorii. Późniejsze ręczne włączenie w panelu pozostaje zachowane.
+
 ## Weryfikacja i raport
 
 Przed aktywacją odczytywane są wszystkie produkty, kombinacje, kategorie i magazyn. Kontrola obejmuje liczności, referencje, pola i opisy, netto i brutto kombinacji, VAT, wagi, przypisania kategorii, komplet i sumy stanów, warianty domyślne, galerie i okładki. Pliki i uploady są sprawdzane przez D2.4. Nowe początkowe ilości odpowiadają planowi 0–10; wznowienie zachowuje aktualny magazyn. Kontrola po finalizacji potwierdza katalog i dostępność strony.
@@ -74,7 +80,7 @@ Zera w `summary` po przerwaniu etapu błędem infrastruktury nie dowodzą braku 
 
 ## Potwierdzenie uruchomienia na Windows — 21 listopada 2026 r.
 
-Końcowy raport lokalnego uruchomienia na Windows 11 z Pythonem 3.14 wskazał `status=complete`, brak błędów, utworzenie 80 kategorii, 574 produktów, 1269 kombinacji i 1389 obrazów oraz kontrolę HTTP 200. Czas całej komendy wyniósł 642,379 s, w tym Compose 55,807 s. Jest to wynik z raportu konsoli przekazanego podczas weryfikacji projektu; osobnego pliku tego raportu nie dodano do repozytorium. Nie potwierdza ponownie historycznych wyników E2E ani działania wszystkich późniejszych zmian.
+Końcowy raport lokalnego uruchomienia na Windows 11 z Pythonem 3.14 wskazał `status=complete`, brak błędów, utworzenie 80 kategorii, 574 produktów, 1269 kombinacji i 1389 obrazów oraz kontrolę HTTP 200. Czas całej komendy wyniósł 642,379 s, w tym Compose 55,807 s. Liczba 80 kategorii pochodzi sprzed pomijania pustych kategorii. Jest to wynik z raportu konsoli przekazanego podczas weryfikacji projektu; osobnego pliku tego raportu nie dodano do repozytorium. Nie potwierdza ponownie historycznych wyników E2E ani działania wszystkich późniejszych zmian.
 
 ## Benchmark 1000 produktów
 

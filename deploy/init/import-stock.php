@@ -15,6 +15,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/lib/stock.php';
+require_once __DIR__ . '/lib/api-initialization.php';
 try {
     echo "[1/3] Preparing deterministic full-catalog stock plan...\n";
     [$products, $dryRun, $all] = ShopInit\selectProducts($argv);
@@ -26,6 +27,7 @@ try {
         . round(100 * $zeros / count($catalog), 2) . "%); product totals 0-10.\n";
     echo "[2/3] Checking products and imported combinations...\n";
     $context = ShopInit\boot();
+    if (!$dryRun) ShopInit\assertNativeCatalogImportAllowed();
     $plans = ShopInit\stockPlans($products, $catalog, $context);
     if ($dryRun) {
         foreach ($plans as $plan) {

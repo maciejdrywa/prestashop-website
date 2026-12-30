@@ -44,6 +44,14 @@ function mainMenuPlan(array $categories): array
     if (!array_is_list($categories) || $categories === []) {
         throw new RuntimeException('Menu requires a non-empty categories.json list.');
     }
+    // Poddrzewo bez produktów w źródle pomijamy, żeby konfigurator nie tworzył ani nie aktywował pustej kategorii.
+    $filled = [];
+    foreach ($categories as $category) {
+        if (($category['product_ids'] ?? null) === [] || !is_array($category['category_path'] ?? null)) continue;
+        for ($path = $category['category_path']; $path !== []; array_pop($path)) {
+            $filled[json_encode($path, JSON_UNESCAPED_UNICODE)] = true;
+        }
+    }
     $plan = [];
     $positions = [];
     foreach ($categories as $category) {
@@ -56,7 +64,8 @@ function mainMenuPlan(array $categories): array
                 throw new RuntimeException('Invalid menu category name.');
             }
         }
-        if (!in_array($path[0], mainMenuRoots(), true)) {
+        if (!in_array($path[0], mainMenuRoots(), true)
+            || (($category['product_ids'] ?? null) === [] && !isset($filled[json_encode($path, JSON_UNESCAPED_UNICODE)]))) {
             continue;
         }
         $key = json_encode($path, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

@@ -29,7 +29,9 @@ Ponowne wykonanie komendy wznawia operacje i porównuje pliki. Nie usuwaj dzienn
 
 ## Pozyskiwanie i normalizacja
 
-Kolejność: poprawny cache → [wydanie `product-images-v1`](https://github.com/maciejdrywa/prestashop-website/releases/tag/product-images-v1) → źródłowy URL. Nazwy plików pozostają zgodne ze scraperem (`ID-large_default_nazwa.jpg`).
+Kolejność: poprawny cache → [wydanie `etap1`](https://github.com/maciejdrywa/prestashop-website/releases/tag/etap1) → źródłowy URL. Nazwy plików pozostają zgodne ze scraperem (`ID-large_default_nazwa.jpg`).
+
+Pobieranie awaryjne ze źródła jest limitowane: co najmniej 0,6 s na każde żądanie (także przekierowanie). Przy pustym cache i niedostępnym wydaniu pobranie wszystkich zdjęć (1388) trwa więc około 14 minut, do czego dochodzi sam transfer i normalizacja.
 
 Archiwum `product_images.zip` jest pobierane strumieniowo najwyżej raz w przebiegu i zachowywane w cache jako `.product-images-v1.zip`. Suma SHA-256 przypiętego pliku: `2f48130e0b586ff40bcfd74803918dd607c34a91714cb0cfc216793bd5a870d7`. Importer kontroluje sumę także przy ponownym użyciu ZIP-a. Raport zapisuje URL, wersję, sumę oraz ewentualny błąd wydania; udany fallback źródłowy pozwala ukończyć import.
 

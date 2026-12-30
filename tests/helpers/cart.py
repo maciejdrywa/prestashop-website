@@ -3,6 +3,7 @@
 import math
 import os
 import random
+import unicodedata
 from dataclasses import dataclass, replace
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -157,6 +158,18 @@ def search_products(page: Page, query: str) -> list[str]:
     return get_product_urls(page)
 
 
+def fold_text(text: str) -> str:
+    """Zapis bez wielkości liter i polskich znaków, tak jak porównuje je wyszukiwarka sklepu."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold().replace("ł", "l"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def assert_results_match_query(titles: list[str], query: str) -> None:
+    """Sprawdza, że wyniki zawierają produkt z szukaną frazą w nazwie, a nie przypadkową listę."""
+    wanted = fold_text(query)
+    assert any(wanted in fold_text(title) for title in titles), f"No result name contains {query!r}: {titles[:5]}"
+
+
 def remove_products_from_cart(page: Page, products: list[Product]) -> None:
     """Usuwa wskazane produkty i po każdej operacji sprawdza zniknięcie pozycji oraz licznik."""
     page.goto(CART_URL, wait_until=WAIT_UNTIL)
@@ -187,6 +200,7 @@ def prepare_cart(page: Page) -> list[Product]:
         query = os.environ.get("FRAZA", "klamka")
         results = search_products(page, query)
         assert results, f"No search results: {query}"
+        assert_results_match_query(page.locator("#js-product-list .product-title a").all_text_contents(), query)
         random.shuffle(results)
         random_product = None
         for url in results:

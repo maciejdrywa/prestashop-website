@@ -78,6 +78,5 @@ def test_cart_registration_and_order(page: Page, admin_page: Page):
         assert_order_status(row, STATUS_PAYMENT_ACCEPTED)
     with step("Download the VAT invoice and verify the PDF"):
         filename, content = download_invoice(page, row)
-        assert filename.lower().endswith(".pdf"), f"Invoice file name is not a PDF: {filename!r}"
-        page_count = assert_invoice_pdf(content, reference)
+        page_count = assert_invoice_pdf(content, reference, filename)
         print(f"Invoice {filename}: {len(content)} B, {page_count} page(s)", flush=True)

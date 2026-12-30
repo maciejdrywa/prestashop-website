@@ -107,6 +107,7 @@ def select_shipping_method(page: Page) -> None:
             carrier_option(page, name),
             f"{name} is unavailable: check shipping configuration, address and the 50 kg limit",
         ).to_have_count(1)
+    expect(step.locator(".js-overweight-notice"), "Weight notice shown below the limit").to_have_count(0)
     option = carrier_option(page, SELECTED_CARRIER)
     radio = option.locator('input[type="radio"]')
     radio.check()

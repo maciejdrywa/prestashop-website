@@ -2,7 +2,7 @@
 
 ## Interfejs, treści i poczta
 
-Domyślne ustawienia instalacji to Polska, język polski, PLN i kg. Inicjalizacja ustawia nazwę „Twoje Drzwi do Sukcesu”, usuwa rozpoznane produkty demonstracyjne i wyłącza slajdy, baner oraz tekst demonstracyjny. Menu odwzorowuje sześć głównych gałęzi i ich podkategorie.
+Domyślne ustawienia instalacji to Polska, język polski, PLN i kg. Inicjalizacja ustawia nazwę „Twoje Drzwi do Sukcesu”, usuwa dane przykładowe instalatora (produkty, puste kategorie, 5 zamówień, klienta `pub@prestashop.com`, 2 marki, 2 dostawców, 5 sklepów w Miami, nieużywane atrybuty i cechy oraz 2 aliasy wyszukiwania) i wyłącza slajdy, baner oraz tekst demonstracyjny. Menu odwzorowuje sześć głównych gałęzi i ich podkategorie.
 
 Strony „O sklepie”, „Regulamin”, „Polityka prywatności”, „Dostawa” i „Formy płatności” powstają z `deploy/init/content`. Stopka prowadzi do właściwych CMS. Bloki „Bezpieczeństwo”, „Dostawa” i „Zasady zakupów” mają polskie treści w konfiguracji, ale motyw PAN DOMU nie wyświetla ich na kartach produktów. Motyw ukrywa też komentarze i udostępnianie oraz usuwa formularz subskrypcji ze stopki; opisują to [instrukcje sklepu](SHOP.md#karta-produktu-i-stopka). Moduł cookies udostępnia informację z odnośnikiem do polityki prywatności.
 
@@ -24,7 +24,7 @@ InPost kosztuje 15 zł brutto, DPD 20 zł brutto, ze stawką VAT 23% i bez opła
 
 Darmowa wysyłka obowiązuje powyżej 2000 zł brutto po rabatach, bez kosztów dostawy. Natywny próg jest włącznie, dlatego dla PLN zapisano `PS_SHIPPING_FREE_PRICE=2000.01`. Przy 2000 zł dostawa pozostaje płatna. Darmowa dostawa według masy jest wyłączona.
 
-Kurierzy obsługują zamówienia do 50 kg włącznie. Zakres masy ma wyłączną górną granicę `50.000001`, a maksymalna masa wynosi 50 kg. Powyżej limitu dostępny jest odbiór osobisty. Testy klas koszyka obejmują progi 1999,99 / 2000 / 2000,01 zł oraz 49,999 / 50 / 50,001 / 50,000001 kg, rabaty i sumowanie sztuk.
+Kurierzy obsługują zamówienia do 50 kg włącznie. Zakres masy ma wyłączną górną granicę `50.000001`, a maksymalna masa wynosi 50 kg. Powyżej limitu dostępny jest tylko odbiór osobisty, bez ograniczenia masy, a etap dostawy w zamówieniu wyświetla komunikat z wagą koszyka i limitem. Limit w komunikacie pochodzi z ustawień InPost. Testy klas koszyka obejmują progi 1999,99 / 2000 / 2000,01 zł oraz 49,999 / 50 / 50,001 / 50,000001 kg, rabaty i sumowanie sztuk.
 
 ## Wagi i magazyn
 

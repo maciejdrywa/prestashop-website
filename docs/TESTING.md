@@ -15,7 +15,7 @@ python -m playwright install chromium
 Bash (Linux/macOS; dla testów skryptów na Windows użyj WSL i linuksowego Pythona):
 
 ```sh
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r scraper/requirements-dev.txt -r tests/requirements.txt
 python -m playwright install chromium
@@ -37,7 +37,7 @@ python -m pytest -c pytest-e2e.ini tests/unit
 
 Pierwsza komenda używa `pytest.ini`: zbiera wyłącznie `scraper/`, blokuje sieć i pomija testy integracyjne oraz kontrolę żywego API. Nie uruchamia `tests/unit` ani E2E.
 
-Druga komenda korzysta z ustawień Playwright i raportowania z `pytest-e2e.ini`. Nie wymaga działającego sklepu ani nie składa zamówień; część testów otwiera Chromium i lokalny serwer HTTP. `tests/unit/test_backup_script.py` uruchamia skrypt Bash, również bezpośrednio jako plik wykonywalny, dlatego pełny zestaw wymaga środowiska POSIX (Linux/macOS lub WSL z linuksowym Pythonem). Samo zainstalowanie Bash w Windows nie zapewnia zgodności tych testów.
+Druga komenda korzysta z ustawień Playwright i raportowania z `pytest-e2e.ini`. Nie składa zamówień i poza dwoma testami kopii zapasowej nie wymaga działającego sklepu. Te dwa testy z `test_backup_script.py` wykonują `deploy/backup.sh` na uruchomionym sklepie (drugi włącza na chwilę tryb konserwacji), a bez działających kontenerów `db` i `shop` są pomijane. Część testów otwiera Chromium i lokalny serwer HTTP. `tests/unit/test_backup_script.py` uruchamia skrypt Bash, również bezpośrednio jako plik wykonywalny, dlatego pełny zestaw wymaga środowiska POSIX (Linux/macOS lub WSL z linuksowym Pythonem). Samo zainstalowanie Bash w Windows nie zapewnia zgodności tych testów.
 
 Na natywnym Windows uruchamiaj testy w trybie UTF-8 (`$env:PYTHONUTF8="1"` przed uruchomieniem Pythona lub `python -X utf8 -m pytest ...`), ponieważ część testów odczytuje pliki bez jawnego kodowania. Jest też znany błąd testu ZIP `test_unsafe_zip_never_writes_outside_cache[images\escape.jpg]`: Windows normalizuje ścieżkę przy tworzeniu testowego archiwum. Tego błędu nie należy opisywać jako poprawnego przejścia pełnego zestawu; CI działa na Linux.
 
@@ -72,6 +72,8 @@ $env:BASE_URL="https://localhost"; python -m pytest -c pytest-e2e.ini
 ```
 
 Test działa domyślnie w Chromium headless, z locale `pl-PL` i strefą `Europe/Warsaw`, i akceptuje samodzielnie podpisany certyfikat HTTPS. Adres można również podać przez `--base-url`, który ma pierwszeństwo przed `BASE_URL`. Domyślny adres to `https://localhost`.
+
+Adres musi być zgodny z domeną sklepu (`PS_DOMAIN`, razem z portem). Pod innym adresem, np. `https://127.0.0.1`, PrestaShop przekierowuje na `PS_DOMAIN` i gubi ścieżkę, a przez przekierowany port odnośniki i żądania AJAX nadal prowadzą na domyślny port. Testy wtedy nie przechodzą. Adres z podkatalogiem (`https://host/sklep/`) nie jest obsługiwany, bo testy używają ścieżek od katalogu głównego.
 
 ### Uruchomienie na klastrze
 
@@ -117,7 +119,7 @@ Wyniki trzech przebiegów kontroli odbiorowej zapisuje się w [wynikach E2E](E2E
 
 ## Scenariusz
 
-Domyślny zestaw `pytest-e2e.ini` zbiera pliki z `tests/e2e/`, w tym scenariusz zakupowy oraz kontrole promocji i Omnibusa. Sam scenariusz zakupowy można wybrać poleceniem `python -m pytest -c pytest-e2e.ini tests/e2e/test_checkout.py`.
+Domyślny zestaw `pytest-e2e.ini` zbiera pliki z `tests/e2e/`: scenariusz zakupowy, kontrole promocji i Omnibusa oraz regresję filtra „Dostępność: Niedostępne” w kategorii „Klamki do drzwi” (`test_category_filters.py`; odpowiedź 200 w 30 s i zawężona lista) i zamówienie powyżej 50 kg (`test_overweight_delivery.py`; komunikat o wadze i tylko odbiór osobisty, bez składania zamówienia). Ta regresja wykrywa zbyt wolne zapytanie tylko przy pustej pamięci filtrów, np. po świeżej instalacji. Sam scenariusz zakupowy można wybrać poleceniem `python -m pytest -c pytest-e2e.ini tests/e2e/test_checkout.py`.
 
 Test `tests/e2e/test_checkout.py` wykonuje pełny zakup w jednej sesji klienta, od koszyka do pobrania faktury VAT. Każdy etap jest nazwany w `with step("...")`. Tabela podaje etapy w kolejności wykonania. Etapy pomocnicze nie odpowiadają osobnemu krokowi prowadzącego, ale są potrzebne do kolejnych.
 
@@ -125,7 +127,7 @@ Test `tests/e2e/test_checkout.py` wykonuje pełny zakup w jednej sesji klienta, 
 |---|---|---|
 | pomocniczy | `Log in to the back office` | Logowanie administratora w osobnej sesji. Brak danych lub nieudane logowanie przerywa test przed zakupem. |
 | 1. Dodanie 10 produktów z dwóch kategorii | `Add 10 products from two categories` | Po 5 produktów z kategorii „Akcesoria meblowe” i „Klamki do drzwi”, w ilościach 1–3. Produkty są różne i mają stan magazynowy co najmniej równy ilości. Po każdym dodaniu widać okno potwierdzenia. Koszyk ma 10 pozycji z właściwymi ilościami. |
-| 2. Wyszukanie i dodanie losowego wyniku | `Search and add a random product` | Strona wyników dla frazy `FRAZA` ma produkty. Losowy dostępny wynik spoza koszyka zostaje dodany w ilości 1. Koszyk ma 11 pozycji. |
+| 2. Wyszukanie i dodanie losowego wyniku | `Search and add a random product` | Strona wyników dla frazy `FRAZA` ma produkty, a co najmniej jedna nazwa zawiera frazę (bez względu na wielkość liter i polskie znaki), więc `FRAZA` powinna być częścią nazwy. Losowy dostępny wynik spoza koszyka zostaje dodany w ilości 1. Koszyk ma 11 pozycji. |
 | 3. Usunięcie 3 produktów | `Remove three products and verify the final cart` | Po każdym usunięciu znika pozycja i maleje liczba wierszy. Zostaje 8 pozycji z właściwymi ilościami. Test zapamiętuje nazwy z wariantami do późniejszego porównania. |
 | 5. Złożenie zamówienia na zawartość koszyka | `Proceed from the cart to checkout` | Otwiera się strona zamówienia z aktywnym etapem danych klienta. |
 | 4. Rejestracja nowego konta | `Register a new account` | Formularz z unikalnym e-mailem, hasłem i wymaganymi zgodami. Etap danych jest zakończony, klient jest zalogowany (widać imię i nazwisko), aktywny jest etap adresu. |
@@ -139,11 +141,11 @@ Test `tests/e2e/test_checkout.py` wykonuje pełny zakup w jednej sesji klienta, 
 | 9. Sprawdzenie statusu zamówienia | `Check the initial status and that no invoice is issued yet` | Status „Oczekiwanie na płatność przy odbiorze”. Historia nie ma odnośnika do faktury, a kontroler PDF nie zwraca pliku. |
 | pomocniczy | `Accept the payment in the back office, which issues the invoice` | W panelu otwiera się zamówienie o tej referencji. Zmiana statusu na „Płatność zaakceptowana” zostaje zapisana w historii statusów, a panel pokazuje fakturę. |
 | 9. Sprawdzenie statusu zamówienia | `Check the updated status in the order history` | Status w historii klienta to „Płatność zaakceptowana”. |
-| 10. Pobranie faktury VAT | `Download the VAT invoice and verify the PDF` | Odnośnik do faktury w historii pobiera plik `.pdf`. Plik zaczyna się od `%PDF-`, ma znacznik końca, co najmniej jedną stronę, niepusty tekst i referencję zamówienia. |
+| 10. Pobranie faktury VAT | `Download the VAT invoice and verify the PDF` | Odnośnik do faktury w historii pobiera plik `.pdf`. Plik zaczyna się od `%PDF-`, ma znacznik końca, co najmniej jedną stronę, niepusty tekst, referencję zamówienia i numer faktury zgodny z nazwą pliku. |
 
 Brak zamówienia, inny status, brak odnośnika do faktury, komunikat sklepu zamiast pliku albo niepoprawny PDF kończą test błędem.
 
-Test pomija niedostępnych kandydatów i kończy się błędem, jeśli nie znajdzie wymaganej liczby produktów. Czeka na stan strony zamiast stosować stałe opóźnienia (`sleep`).
+Test pomija niedostępnych kandydatów i kończy się błędem, jeśli nie znajdzie wymaganej liczby produktów. Każdy zakup zmniejsza stany pierwszych dostępnych produktów obu kategorii. Na świeżej instalacji zapas wystarcza na kilkadziesiąt przebiegów (oszacowanie z symulacji, ok. 60). Czeka na stan strony zamiast stosować stałe opóźnienia (`sleep`).
 
 Kwota jest zapamiętywana po wyborze adresu, dostawy i płatności, przed zatwierdzeniem zakupu, a następnie porównywana dokładnie z potwierdzeniem i historią zamówień w PLN.
 
@@ -179,7 +181,7 @@ Testy domyślnie blokują żądania do `google-analytics.com`, `analytics.google
 |---|---|---|
 | HTML | `tests/playwright-report/python/index.html` | Wynik i czas każdego testu, logi wyjścia. |
 | JUnit XML | `tests/test-results/python/junit.xml` | Wynik, czas w atrybucie `time` elementu `testcase`, logi w `system-out`. |
-| Zrzut ekranu i ślad | `tests/test-results/python/<nazwa testu>/` | Tylko przy błędzie. |
+| Zrzut ekranu i ślad | `tests/test-results/python/<nazwa testu>/` | Tylko przy błędzie. Zrzut sklepu to `test-failed-1.png`, zrzut panelu administratora to `admin-failed.png`. |
 
 Odczyt:
 
@@ -193,7 +195,7 @@ Odczyt:
 python -m playwright show-trace tests/test-results/python/<nazwa testu>/trace.zip
 ```
 
-Sesja panelu administratora nie jest nagrywana, żeby ślad nie zawierał hasła.
+Sesja panelu administratora nie jest nagrywana, żeby ślad nie zawierał hasła. Zrzut panelu zapisuje `conftest.py`; pole hasła jest na nim zamaskowane, ale może zawierać e-mail administratora.
 
 ```powershell
 Start-Process ".\tests\playwright-report\python\index.html"

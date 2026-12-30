@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from bs4 import BeautifulSoup
 from Scrapping_products.parse_product import parse_product
 
 HTML_DIR = Path(__file__).parent / "html_files_and_robots"
@@ -90,6 +91,15 @@ def test_parse_5():
     assert len(variant.attributes) == 3
     assert set(variant.attributes.values()) == {"patyna", "72", "PRAWA"}
     assert variant.price_modifier == 0
+
+
+def test_record_with_empty_name_is_rejected_and_logged(caplog):
+    """Rekord bez nazwy odrzuca schemat, a przyczyna trafia do logu."""
+    html = (HTML_DIR / "Test1.html").read_text(encoding="utf-8")
+    soup = BeautifulSoup(html, "html.parser")
+    soup.find("h1").string = " "
+    assert parse_product(str(soup), "https://pandomu.com.pl/bez-nazwy") is None
+    assert "Niepoprawny rekord" in caplog.text
 
 
 def load_tests(loader, tests, pattern):

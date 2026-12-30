@@ -93,10 +93,25 @@ function configureThemeContent(\Context $context): void
         }
     });
 
+    repairReassuranceIconPaths();
     $module->_clearCache('');
     $featured->_clearCache('');
     \Tools::clearSmartyCache();
     prepareThemeCatalog($context);
+}
+
+/**
+ * Instalator z wiersza poleceń zapisuje ikony reassurance jako //modules/...,
+ * co przeglądarka czyta jako adres hosta „modules” (błędy w koszyku i zamówieniu).
+ */
+function repairReassuranceIconPaths(): void
+{
+    foreach (['icon', 'custom_icon'] as $column) {
+        if (!\Db::getInstance()->execute('UPDATE ' . _DB_PREFIX_ . "psreassurance SET {$column}=SUBSTRING({$column},2)"
+            . " WHERE {$column} LIKE '//modules/%'")) {
+            throw new RuntimeException('Nie udało się poprawić ścieżek ikon reassurance.');
+        }
+    }
 }
 
 /** Uruchamia indeksowanie i domyślne filtry po aktywacji zaimportowanych produktów. */

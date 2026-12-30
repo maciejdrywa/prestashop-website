@@ -11,7 +11,10 @@ from dataclasses import asdict
 
 import requests
 from category_import import import_categories
-from category_import.validator import load_and_validate_categories
+from category_import.validator import (
+    load_and_validate_categories,
+    split_empty_categories,
+)
 from image_import import import_images
 from image_import.cache import ImageCache, digest, filename
 from image_import.planning import read_images
@@ -31,14 +34,15 @@ def validate_inputs(products_file, categories_file):
     products, errors = read_catalog(products_file)
     if errors or not products:
         raise ValueError(
-            "Niepoprawny katalog produktów: " + json.dumps(errors, ensure_ascii=False)
+            f"Niepoprawny katalog produktów (odrzucone rekordy: {len(errors)}; "
+            "nic nie zapisano): " + json.dumps(errors, ensure_ascii=False)
         )
     stock_plan(products)
     errors = []
     categories = load_and_validate_categories(categories_file, validation_errors=errors)
     if errors or not categories:
         raise ValueError("Niepoprawny graf kategorii: " + "; ".join(errors))
-    paths = {tuple(c.category_path) for c in categories}
+    paths = {tuple(c.category_path) for c in split_empty_categories(categories)[0]}
     if any(
         tuple(path[:length]) not in paths
         for p in products
@@ -209,7 +213,8 @@ def run_catalog(args):
         "summary": catalog_summary({}),
         "planned": {
             "products": len(products),
-            "categories": len(categories),
+            "categories": len(split_empty_categories(categories)[0]),
+            "empty_categories_skipped": len(split_empty_categories(categories)[1]),
             "combinations": sum(len(p["price_plan"]["variants"]) for p in products),
             "images": sum(len(p["urls"]) for p in images),
         },

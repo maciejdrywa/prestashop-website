@@ -25,6 +25,7 @@ from helpers.orders import (
 from playwright.sync_api import Page
 
 REFERENCE = "ABCDEFGHI"
+INVOICE_FILE = "FVDEMO000001.pdf"
 
 
 def make_pdf(text: str) -> bytes:
@@ -51,7 +52,23 @@ def make_pdf(text: str) -> bytes:
 
 def test_accept_invoice_pdf_with_order_reference():
     """Akceptuje czytelny PDF zawierający referencję zamówienia."""
-    assert assert_invoice_pdf(make_pdf(f"Zamowienie {REFERENCE}"), REFERENCE) == 1
+    content = make_pdf(f"Faktura #FV/DEMO/000001 Zamowienie {REFERENCE}")
+    assert assert_invoice_pdf(content, REFERENCE, INVOICE_FILE) == 1
+
+
+@pytest.mark.parametrize(
+    ("filename", "message"),
+    [
+        ("FVDEMO000002.pdf", "Invoice PDF does not mention invoice number FVDEMO000002"),
+        ("invoice.pdf", "Invoice file name does not contain an invoice number"),
+        ("FVDEMO000001.html", "Invoice file name does not contain an invoice number"),
+    ],
+    ids=["other-number", "no-number", "not-pdf-name"],
+)
+def test_reject_invoice_without_its_number(filename: str, message: str):
+    """Odrzuca fakturę bez numeru z nazwy pliku oraz nazwę bez numeru."""
+    with pytest.raises(AssertionError, match=message):
+        assert_invoice_pdf(make_pdf(f"Faktura #FV/DEMO/000001 Zamowienie {REFERENCE}"), REFERENCE, filename)
 
 
 @pytest.mark.parametrize(
@@ -70,7 +87,7 @@ def test_accept_invoice_pdf_with_order_reference():
 def test_reject_invalid_invoice(content: bytes, message: str):
     """Odrzuca pusty plik, odpowiedź tekstową, uszkodzony PDF i fakturę innego zamówienia."""
     with pytest.raises(AssertionError, match=message):
-        assert_invoice_pdf(content, REFERENCE)
+        assert_invoice_pdf(content, REFERENCE, INVOICE_FILE)
 
 
 def history_html(invoice_cell: str, status: str = "Płatność zaakceptowana") -> str:

@@ -84,9 +84,9 @@ def test_full_catalog_twice(tmp_path):
     )
     first, mapping = run(tmp_path, client, source)
     second, again = run(tmp_path, client, source)
-    assert first.created == 80 and first.errors == 0
+    assert first.created == 78 and first.errors == 0 and first.skipped == 2
     assert second.created == second.updated == second.errors == 0
-    assert second.skipped == 80 and client.posts == 80 and client.puts == 0
+    assert second.skipped == 80 and client.posts == 78 and client.puts == 0
     assert mapping == again
 
 
@@ -241,3 +241,56 @@ def test_unknown_previous_record_not_overwritten(tmp_path):
     client.rows[10]["name"] = "Obca edycja"
     stats, _ = run(tmp_path, client, [item])
     assert stats.errors == 1 and client.puts == 0 and client.posts == 1
+
+
+def with_products(item, *ids):
+    return {**item, "product_ids": list(ids)}
+
+
+def test_empty_subtrees_are_not_created(tmp_path):
+    client = Catalog()
+    root = with_products(category("Root"))
+    empty = with_products(category("Empty", root))
+    parent = with_products(category("Parent", root))
+    leaf = with_products(category("Leaf", parent), "1")
+    stats, mapping = run(tmp_path, client, [root, empty, parent, leaf])
+    assert stats.errors == 0 and stats.created == 3 and client.posts == 3
+    assert stats.omitted_empty == ["Root > Empty"]
+    assert empty["source_url"] not in mapping
+    assert {row["name"] for row in client.rows.values()} == {"Root", "Parent", "Leaf"}
+
+
+def test_resume_over_older_install_deactivates_empty_once(tmp_path):
+    from import_state import completed_records_guard
+
+    client = Catalog()
+    root = with_products(category("Root"), "1")
+    empty = category("Empty", root)  # Stary import tworzył także tę kategorię.
+    run(tmp_path, client, [root, empty])
+    empty = with_products(empty)
+    with completed_records_guard(True):
+        stats, _ = run(tmp_path, client, [root, empty])
+    assert stats.errors == 0 and stats.updated == 1 and client.puts == 1
+    assert client.rows[11]["active"] == 0 and client.posts == 2
+    with completed_records_guard(True):
+        stats, _ = run(tmp_path, client, [root, empty])
+    assert stats.errors == stats.updated == 0 and client.puts == 1
+    client.rows[11]["active"] = 1  # Świadoma decyzja administratora.
+    with completed_records_guard(True):
+        stats, _ = run(tmp_path, client, [root, empty])
+    assert stats.errors == 0 and client.puts == 1 and client.rows[11]["active"] == 1
+
+
+def test_lost_deactivation_response_resumes_cleanly(tmp_path):
+    client = Catalog()
+    root = with_products(category("Root"), "1")
+    empty = category("Empty", root)
+    run(tmp_path, client, [root, empty])
+    client.fail = PrestaShopConnectionError("lost PUT response")
+    stats, _ = run(tmp_path, client, [root, with_products(empty)])
+    assert stats.errors == 0 and client.rows[11]["active"] == 0
+    stats, _ = run(tmp_path, client, [root, with_products(empty)])
+    assert stats.errors == stats.updated == 0 and client.puts == 1
+    client.rows[11]["active"] = 1  # Po potwierdzeniu decyzja administratora zostaje.
+    stats, _ = run(tmp_path, client, [root, with_products(empty)])
+    assert stats.errors == 0 and client.puts == 1 and client.rows[11]["active"] == 1

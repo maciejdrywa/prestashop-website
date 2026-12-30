@@ -5,7 +5,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
-from robots_policy import USER_AGENT, RobotsPolicy
+from robots_policy import USER_AGENT, RobotsPolicy, limiter
 from Scrapping_products.catalog_discovery import discover_catalog, scan_category
 from Scrapping_products.variant_prices import collect_variants
 
@@ -109,6 +109,7 @@ class StoreCrawler:
             })
             fields.update({f"group[{group}]": value for group, value in selection.items()})
             time.sleep(1)
+            limiter.wait()
             response = self.context.request.post(
                 endpoint, form=fields, timeout=30000, max_redirects=0,
                 headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
